@@ -4,6 +4,29 @@ from uuid import UUID
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 
+def validate_isbn_format(value: str | None) -> str | None:
+    """Проверить формат ISBN-10 или ISBN-13."""
+
+    if value is None:
+        return value
+
+    clean = value.replace("-", "").replace(" ", "")
+
+    if len(clean) == 10:
+        # В ISBN-10 последним символом может быть X.
+        if not clean[:9].isdigit() or clean[-1] not in "0123456789X":
+            raise ValueError("Invalid ISBN-10 format")
+
+    elif len(clean) == 13:
+        if not clean.isdigit():
+            raise ValueError("ISBN-13 must contain only digits")
+
+    else:
+        raise ValueError("ISBN must be 10 or 13 characters long")
+
+    return value
+
+
 class BookBase(BaseModel):
     """Базовая схема с общими полями."""
 
@@ -23,26 +46,9 @@ class BookCreate(BookBase):
     @field_validator("isbn")
     @classmethod
     def validate_isbn(cls, value: str | None) -> str | None:
-        """Проверить формат ISBN-10 или ISBN-13."""
+        """Проверить формат ISBN."""
 
-        if value is None:
-            return value
-
-        clean = value.replace("-", "").replace(" ", "")
-
-        if len(clean) == 10:
-            # В ISBN-10 последним символом может быть X.
-            if not clean[:9].isdigit() or clean[-1] not in "0123456789X":
-                raise ValueError("Invalid ISBN-10 format")
-
-        elif len(clean) == 13:
-            if not clean.isdigit():
-                raise ValueError("ISBN-13 must contain only digits")
-
-        else:
-            raise ValueError("ISBN must be 10 or 13 characters long")
-
-        return value
+        return validate_isbn_format(value)
 
     model_config = {
         "json_schema_extra": {
@@ -70,8 +76,15 @@ class BookUpdate(BaseModel):
     genre: str | None = Field(None, min_length=1, max_length=100)
     pages: int | None = Field(None, gt=0)
     available: bool | None = None
-    isbn: str | None = None
+    isbn: str | None = Field(None, min_length=10, max_length=20)
     description: str | None = None
+
+    @field_validator("isbn")
+    @classmethod
+    def validate_isbn(cls, value: str | None) -> str | None:
+        """Проверить формат ISBN."""
+
+        return validate_isbn_format(value)
 
     @model_validator(mode="after")
     def validate_required_fields_not_null(self) -> "BookUpdate":
