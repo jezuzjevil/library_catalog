@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class BookBase(BaseModel):
@@ -72,6 +72,25 @@ class BookUpdate(BaseModel):
     available: bool | None = None
     isbn: str | None = None
     description: str | None = None
+
+    @model_validator(mode="after")
+    def validate_required_fields_not_null(self) -> "BookUpdate":
+        """Запретить null для обязательных полей книги."""
+
+        required_fields = (
+            "title",
+            "author",
+            "year",
+            "genre",
+            "pages",
+            "available",
+        )
+
+        for field in required_fields:
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be null")
+
+        return self
 
 
 class ShowBook(BookBase):
