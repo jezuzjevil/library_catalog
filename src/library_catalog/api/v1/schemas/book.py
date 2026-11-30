@@ -24,7 +24,7 @@ def validate_isbn_format(value: str | None) -> str | None:
     else:
         raise ValueError("ISBN must be 10 or 13 characters long")
 
-    return value
+    return clean
 
 
 class BookBase(BaseModel):
