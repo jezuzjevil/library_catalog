@@ -2,6 +2,8 @@ import logging
 from datetime import datetime
 from uuid import UUID
 
+from sqlalchemy.exc import IntegrityError
+
 from ...api.v1.schemas.book import BookCreate, BookUpdate, ShowBook
 from ...data.repositories.book_repository import BookRepository
 from ...external.openlibrary.client import OpenLibraryClient
@@ -50,16 +52,22 @@ class BookService:
         extra = await self._enrich_book_data(book_data)
 
         # 4. Создание книги в БД
-        book = await self.book_repo.create(
-            title=book_data.title,
-            author=book_data.author,
-            year=book_data.year,
-            genre=book_data.genre,
-            pages=book_data.pages,
-            isbn=book_data.isbn,
-            description=book_data.description,
-            extra=extra,
-        )
+        try:
+            book = await self.book_repo.create(
+                title=book_data.title,
+                author=book_data.author,
+                year=book_data.year,
+                genre=book_data.genre,
+                pages=book_data.pages,
+                isbn=book_data.isbn,
+                description=book_data.description,
+                extra=extra,
+            )
+        except IntegrityError as exc:
+            if book_data.isbn is not None and self._is_isbn_unique_violation(exc):
+                raise BookAlreadyExistsException(book_data.isbn) from exc
+
+            raise
 
         # 5. Преобразование ORM-модели в DTO
         return BookMapper.to_show_book(book)
@@ -107,10 +115,16 @@ class BookService:
             self._validate_pages(book_data.pages)
 
         # Обновляем только переданные поля
-        updated = await self.book_repo.update(
-            book_id,
-            **update_data,
-        )
+        try:
+            updated = await self.book_repo.update(
+                book_id,
+                **update_data,
+            )
+        except IntegrityError as exc:
+            if new_isbn is not None and self._is_isbn_unique_violation(exc):
+                raise BookAlreadyExistsException(new_isbn) from exc
+
+            raise
 
         if updated is None:
             raise BookNotFoundException(book_id)
@@ -210,3 +224,27 @@ class BookService:
             )
 
             return None
+
+    @staticmethod
+    def _is_isbn_unique_violation(exc: IntegrityError) -> bool:
+        """Проверить, нарушено ли ограничение уникальности ISBN."""
+
+        error: BaseException | None = exc.orig
+
+        while error is not None:
+            constraint_name = getattr(error, "constraint_name", None)
+
+            if constraint_name is None:
+                diagnostic = getattr(error, "diag", None)
+                constraint_name = getattr(
+                    diagnostic,
+                    "constraint_name",
+                    None,
+                )
+
+            if constraint_name == "books_isbn_key":
+                return True
+
+            error = error.__cause__ or error.__context__
+
+        return False

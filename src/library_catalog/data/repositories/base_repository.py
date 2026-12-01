@@ -17,8 +17,13 @@ class BaseRepository(Generic[T]):
         obj = self.model(**kwargs)
 
         self.session.add(obj)
-        await self.session.commit()
-        await self.session.refresh(obj)
+
+        try:
+            await self.session.commit()
+            await self.session.refresh(obj)
+        except Exception:
+            await self.session.rollback()
+            raise
 
         return obj
 
@@ -36,8 +41,12 @@ class BaseRepository(Generic[T]):
         for key, value in kwargs.items():
             setattr(obj, key, value)
 
-        await self.session.commit()
-        await self.session.refresh(obj)
+        try:
+            await self.session.commit()
+            await self.session.refresh(obj)
+        except Exception:
+            await self.session.rollback()
+            raise
 
         return obj
 
@@ -49,7 +58,12 @@ class BaseRepository(Generic[T]):
             return False
 
         await self.session.delete(obj)
-        await self.session.commit()
+
+        try:
+            await self.session.commit()
+        except Exception:
+            await self.session.rollback()
+            raise
 
         return True
 
