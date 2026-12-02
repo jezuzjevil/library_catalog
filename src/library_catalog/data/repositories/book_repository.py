@@ -1,4 +1,4 @@
-from sqlalchemy import func, select
+from sqlalchemy import asc, desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from library_catalog.data.models.book import Book
@@ -40,7 +40,14 @@ class BookRepository(BaseRepository[Book]):
         if available is not None:
             stmt = stmt.where(Book.available == available)
 
-        stmt = stmt.limit(limit).offset(offset)
+        stmt = (
+            stmt.order_by(
+                desc(Book.created_at),
+                asc(Book.book_id),
+            )
+            .limit(limit)
+            .offset(offset)
+        )
 
         result = await self.session.execute(stmt)
 
