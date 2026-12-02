@@ -1,3 +1,5 @@
+import json
+
 import httpx
 from pydantic import ValidationError
 
@@ -45,7 +47,11 @@ class OpenLibraryClient(BaseApiClient):
         except httpx.TimeoutException as e:
             raise OpenLibraryTimeoutException(self.timeout) from e
 
-        except (httpx.HTTPError, ValidationError) as e:
+        except (
+            httpx.HTTPError,
+            ValidationError,
+            json.JSONDecodeError,
+        ) as e:
             raise OpenLibraryException(str(e)) from e
 
     async def search_by_title_author(
@@ -75,7 +81,11 @@ class OpenLibraryClient(BaseApiClient):
         except httpx.TimeoutException as e:
             raise OpenLibraryTimeoutException(self.timeout) from e
 
-        except (httpx.HTTPError, ValidationError) as e:
+        except (
+            httpx.HTTPError,
+            ValidationError,
+            json.JSONDecodeError,
+        ) as e:
             raise OpenLibraryException(str(e)) from e
 
     async def enrich(
