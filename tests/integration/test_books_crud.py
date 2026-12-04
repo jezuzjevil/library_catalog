@@ -67,3 +67,36 @@ async def test_book_crud_lifecycle(client):
     get_deleted_response = await client.get(f"/api/v1/books/{book_id}")
 
     assert get_deleted_response.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_create_book_with_maximum_pages(client):
+    response = await client.post(
+        "/api/v1/books/",
+        json={
+            "title": "Maximum Pages Book",
+            "author": "Test Author",
+            "year": 2020,
+            "genre": "Testing",
+            "pages": 2147483647,
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["pages"] == 2147483647
+
+
+@pytest.mark.asyncio
+async def test_create_book_rejects_pages_above_integer_limit(client):
+    response = await client.post(
+        "/api/v1/books/",
+        json={
+            "title": "Invalid Pages Book",
+            "author": "Test Author",
+            "year": 2020,
+            "genre": "Testing",
+            "pages": 2147483648,
+        },
+    )
+
+    assert response.status_code == 422
