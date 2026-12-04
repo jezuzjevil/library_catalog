@@ -110,6 +110,7 @@ ENVIRONMENT=development
 DEBUG=true
 DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/library_catalog
 API_V1_PREFIX=/api/v1
+TEST_DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/library_catalog_test
 ```
 
 При необходимости измените параметры подключения к базе данных.
@@ -119,7 +120,7 @@ API_V1_PREFIX=/api/v1
 Для запуска базы данных используйте Docker Compose:
 
 ```bash
-docker compose up -d
+docker compose up -d postgres
 ```
 
 Проверить состояние контейнера:
@@ -203,6 +204,60 @@ GET /api/v1/books/?title=Python&available=true&page=1&page_size=10
 - **Swagger UI:** http://127.0.0.1:8000/docs
 - **ReDoc:** http://127.0.0.1:8000/redoc
 - **OpenAPI JSON:** http://127.0.0.1:8000/openapi.json
+
+## Тестирование
+
+Для интеграционных тестов используется отдельная база данных PostgreSQL `library_catalog_test`. Она не должна совпадать с основной базой данных приложения.
+
+### 1. Настройка тестовой базы данных
+
+Убедитесь, что PostgreSQL запущен:
+
+```bash
+docker compose up -d postgres
+```
+
+Создайте тестовую базу данных:
+
+```bash
+docker exec library_catalog_db psql -U postgres -c "CREATE DATABASE library_catalog_test;"
+```
+
+Если база данных уже существует, повторно создавать её не нужно.
+
+### 2. Настройка переменных окружения
+
+В файле `.env` должна быть указана отдельная переменная `TEST_DATABASE_URL`:
+
+```env
+TEST_DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/library_catalog_test
+```
+
+Тестовая база данных используется исключительно для запуска тестов. Основная переменная `DATABASE_URL` должна указывать на `library_catalog`.
+
+### 3. Применение миграций
+
+Примените миграции к тестовой базе данных:
+
+```bash
+DATABASE_URL="postgresql+asyncpg://postgres:postgres@localhost:5432/library_catalog_test" poetry run alembic upgrade head
+```
+
+### 4. Запуск тестов
+
+Запустите полный набор тестов:
+
+```bash
+poetry run pytest -v
+```
+
+Для запуска отдельного тестового файла:
+
+```bash
+poetry run pytest tests/integration/test_books_crud.py -v
+```
+
+**Важно:** тесты очищают таблицу `books` перед каждым API-тестом. Не используйте основную базу данных для тестирования.
 
 ## Проверка качества кода
 

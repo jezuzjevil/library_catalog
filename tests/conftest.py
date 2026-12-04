@@ -1,7 +1,9 @@
+import os
 from collections.abc import AsyncGenerator
 from unittest.mock import AsyncMock
 
 import pytest
+from dotenv import load_dotenv
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import (
@@ -17,9 +19,12 @@ from library_catalog.api.dependencies import (
 from library_catalog.data.models.book import Book
 from library_catalog.main import app
 
-TEST_DATABASE_URL = (
-    "postgresql+asyncpg://postgres:postgres@localhost:5432/library_catalog_test"
-)
+load_dotenv()
+
+TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL")
+
+if not TEST_DATABASE_URL:
+    raise RuntimeError("TEST_DATABASE_URL environment variable is not set")
 
 
 @pytest.fixture
